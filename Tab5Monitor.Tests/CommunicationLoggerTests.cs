@@ -1,4 +1,5 @@
 using System.IO;
+using System.Globalization;
 using Xunit;
 
 namespace Tab5Monitor.Tests;
@@ -23,7 +24,7 @@ public sealed class CommunicationLoggerTests
             Assert.Equal(received, lines[1]);
             Assert.Contains("[TX] PING", lines[0]);
             Assert.Contains("""[RX] {"command":"PING","status":"ok"}""", lines[1]);
-            Assert.StartsWith(DateTimeOffset.UtcNow.Year.ToString(), lines[0]);
+            Assert.StartsWith(DateTimeOffset.UtcNow.Year.ToString(CultureInfo.InvariantCulture), lines[0]);
         }
         finally
         {

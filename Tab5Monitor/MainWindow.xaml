@@ -8,6 +8,7 @@
         MinHeight="790"
         MinWidth="650"
         WindowStartupLocation="CenterScreen"
+        PreviewKeyDown="MainWindow_PreviewKeyDown"
         automation:AutomationProperties.AutomationId="MainWindow">
     <Grid Margin="20">
         <Grid.RowDefinitions>
