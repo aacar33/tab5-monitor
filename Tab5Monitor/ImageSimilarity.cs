@@ -4,7 +4,17 @@ using System.Windows.Media.Imaging;
 
 namespace Tab5Monitor;
 
-internal sealed record ImageSimilarityResult(int Width, int Height, double Ssim);
+internal sealed record ImagePixelDifference(
+    double MeanAbsoluteError,
+    double PercentPixelsAbove5,
+    double PercentPixelsAbove10,
+    double PercentPixelsAbove20);
+
+internal sealed record ImageSimilarityResult(
+    int Width,
+    int Height,
+    double Ssim,
+    ImagePixelDifference PixelDifference);
 
 internal static class ImageSimilarity
 {
@@ -18,17 +28,84 @@ internal static class ImageSimilarity
     {
         var first = DecodeJpeg(firstJpeg);
         var second = DecodeJpeg(secondJpeg);
-        if (first.Width != second.Width || first.Height != second.Height)
-        {
-            throw new InvalidDataException(
-                $"Image dimensions do not match: {first.Width}x{first.Height} and {second.Width}x{second.Height}.");
-        }
+        EnsureMatchingDimensions(first, second);
 
         var scale = Math.Max(1, (int)Math.Ceiling(Math.Min(first.Width, first.Height) / 256d));
         var firstScaled = Downsample(first.Pixels, first.Width, first.Height, scale);
         var secondScaled = Downsample(second.Pixels, second.Width, second.Height, scale);
         var score = CalculateSsim(firstScaled.Pixels, secondScaled.Pixels, firstScaled.Width, firstScaled.Height);
-        return new ImageSimilarityResult(first.Width, first.Height, score);
+        var pixelDifference = CalculatePixelDifference(first.Pixels, second.Pixels);
+        return new ImageSimilarityResult(first.Width, first.Height, score, pixelDifference);
+    }
+
+    public static ImagePixelDifference CalculatePixelDifference(byte[] first, byte[] second)
+    {
+        if (first.Length == 0 || first.Length != second.Length)
+        {
+            throw new ArgumentException("Pixel buffers must have the same non-empty length.");
+        }
+
+        long totalDifference = 0;
+        var above5 = 0;
+        var above10 = 0;
+        var above20 = 0;
+
+        for (var index = 0; index < first.Length; index++)
+        {
+            var difference = Math.Abs(first[index] - second[index]);
+            totalDifference += difference;
+            if (difference > 5)
+            {
+                above5++;
+            }
+
+            if (difference > 10)
+            {
+                above10++;
+            }
+
+            if (difference > 20)
+            {
+                above20++;
+            }
+        }
+
+        var pixelCount = first.Length;
+        return new ImagePixelDifference(
+            totalDifference / (double)pixelCount,
+            above5 * 100d / pixelCount,
+            above10 * 100d / pixelCount,
+            above20 * 100d / pixelCount);
+    }
+
+    public static byte[] CreateDifferencePng(byte[] firstJpeg, byte[] secondJpeg)
+    {
+        var first = DecodeJpeg(firstJpeg);
+        var second = DecodeJpeg(secondJpeg);
+        EnsureMatchingDimensions(first, second);
+
+        var differencePixels = new byte[first.Pixels.Length];
+        for (var index = 0; index < differencePixels.Length; index++)
+        {
+            differencePixels[index] = (byte)Math.Abs(first.Pixels[index] - second.Pixels[index]);
+        }
+
+        var bitmap = BitmapSource.Create(
+            first.Width,
+            first.Height,
+            96,
+            96,
+            PixelFormats.Gray8,
+            null,
+            differencePixels,
+            first.Width);
+        bitmap.Freeze();
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+
+        using var stream = new MemoryStream();
+        encoder.Save(stream);
+        return stream.ToArray();
     }
 
     public static double CalculateSsim(byte[] first, byte[] second, int width, int height)
@@ -66,6 +143,17 @@ internal static class ImageSimilarity
         var pixels = new byte[checked(grayscale.PixelWidth * grayscale.PixelHeight)];
         grayscale.CopyPixels(pixels, grayscale.PixelWidth, 0);
         return (pixels, grayscale.PixelWidth, grayscale.PixelHeight);
+    }
+
+    private static void EnsureMatchingDimensions(
+        (byte[] Pixels, int Width, int Height) first,
+        (byte[] Pixels, int Width, int Height) second)
+    {
+        if (first.Width != second.Width || first.Height != second.Height)
+        {
+            throw new InvalidDataException(
+                $"Image dimensions do not match: {first.Width}x{first.Height} and {second.Width}x{second.Height}.");
+        }
     }
 
     private static (byte[] Pixels, int Width, int Height) Downsample(

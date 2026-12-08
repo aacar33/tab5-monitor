@@ -145,6 +145,43 @@ public sealed class PictureProtocolTests
         Assert.Equal(width, result.Width);
         Assert.Equal(height, result.Height);
         Assert.Equal(1, result.Ssim, precision: 12);
+        Assert.Equal(0, result.PixelDifference.MeanAbsoluteError);
+        Assert.Equal(0, result.PixelDifference.PercentPixelsAbove5);
+        Assert.Equal(0, result.PixelDifference.PercentPixelsAbove10);
+        Assert.Equal(0, result.PixelDifference.PercentPixelsAbove20);
+    }
+
+    [Fact]
+    public void PixelDifferenceReportsMeanAndCandidateThresholdPercentages()
+    {
+        var result = ImageSimilarity.CalculatePixelDifference(
+            [0, 0, 0, 0, 0],
+            [5, 6, 11, 21, 255]);
+
+        Assert.Equal(59.6, result.MeanAbsoluteError, precision: 12);
+        Assert.Equal(80, result.PercentPixelsAbove5, precision: 12);
+        Assert.Equal(60, result.PercentPixelsAbove10, precision: 12);
+        Assert.Equal(40, result.PercentPixelsAbove20, precision: 12);
+    }
+
+    [Fact]
+    public void DifferencePngIsAFullResolutionGrayscaleImage()
+    {
+        const int width = 16;
+        const int height = 16;
+        var first = EncodeJpeg(Enumerable.Repeat((byte)80, width * height).ToArray(), width, height);
+        var second = EncodeJpeg(Enumerable.Repeat((byte)100, width * height).ToArray(), width, height);
+
+        var differencePng = ImageSimilarity.CreateDifferencePng(first, second);
+        using var stream = new MemoryStream(differencePng);
+        var frame = BitmapDecoder.Create(
+            stream,
+            BitmapCreateOptions.PreservePixelFormat,
+            BitmapCacheOption.OnLoad).Frames[0];
+
+        Assert.Equal(width, frame.PixelWidth);
+        Assert.Equal(height, frame.PixelHeight);
+        Assert.Equal(PixelFormats.Gray8, frame.Format);
     }
 
     private static byte[] EncodeJpeg(byte[] pixels, int width, int height)
