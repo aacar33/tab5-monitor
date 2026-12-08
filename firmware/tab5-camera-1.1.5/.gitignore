@@ -1,0 +1,8 @@
+/build/
+/cache/
+/downloads/
+/__pycache__/
+/build.log
+/firmware/*
+!/firmware/api_test.ino.bin
+!/firmware/api_test.ino.merged.bin

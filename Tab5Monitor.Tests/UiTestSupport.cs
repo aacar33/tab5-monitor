@@ -8,6 +8,9 @@ internal static class UiTestSupport
     public static AutomationElement? Find(AutomationElement window, string automationId) =>
         window.FindFirstDescendant(condition => condition.ByAutomationId(automationId));
 
+    public static string FindSolutionDirectory() =>
+        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
+
     public static string FindApplicationExecutable()
     {
         var configuredPath = Environment.GetEnvironmentVariable("TAB5_MONITOR_EXE");
@@ -21,8 +24,7 @@ internal static class UiTestSupport
             throw new FileNotFoundException("TAB5_MONITOR_EXE does not point to an existing application.", configuredPath);
         }
 
-        var solutionDirectory = Path.GetFullPath(
-            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
+        var solutionDirectory = FindSolutionDirectory();
 
         foreach (var configuration in new[] { "Debug", "Release" })
         {
