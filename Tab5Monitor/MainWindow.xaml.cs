@@ -6,11 +6,20 @@ using System.Security;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Microsoft.Win32;
 
 namespace Tab5Monitor;
 
-public partial class MainWindow : Window
+public partial class MainWindow : Window, IDisposable
 {
+    private static readonly JsonSerializerOptions ResponseJsonOptions = new()
+    {
+        WriteIndented = true
+    };
+
     private static readonly string[] Commands =
     [
         "PING",
@@ -24,6 +33,7 @@ public partial class MainWindow : Window
     private readonly CommunicationLogger _communicationLogger = new();
     private readonly Queue<string> _recentCaptureNames = new();
     private bool _isBusy;
+    private bool _disposed;
 
     public MainWindow()
     {
@@ -127,7 +137,7 @@ public partial class MainWindow : Window
 
             ResponseTextBox.Text = JsonSerializer.Serialize(
                 document.RootElement,
-                new JsonSerializerOptions { WriteIndented = true });
+                ResponseJsonOptions);
 
             UpdateDisplay(command, response);
             ConnectionStatusText.Text = $"Received {command} response.";
@@ -315,6 +325,66 @@ public partial class MainWindow : Window
         }
     }
 
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (!IsScreenshotShortcut(e.Key, Keyboard.Modifiers))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        SaveScreenshot();
+    }
+
+    internal static bool IsScreenshotShortcut(Key key, ModifierKeys modifiers) =>
+        key == Key.S && modifiers == (ModifierKeys.Control | ModifierKeys.Shift);
+
+    private void SaveScreenshot()
+    {
+        var bitmap = CaptureScreenshot();
+        var dialog = new SaveFileDialog
+        {
+            AddExtension = true,
+            DefaultExt = ".png",
+            FileName = $"tab5-monitor-{DateTime.Now:yyyyMMdd-HHmmss}.png",
+            Filter = "PNG image (*.png)|*.png",
+            Title = "Save Tab5 Monitor screenshot"
+        };
+
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using var stream = File.Create(dialog.FileName);
+            encoder.Save(stream);
+            ConnectionStatusText.Text = $"Screenshot saved: {Path.GetFileName(dialog.FileName)}";
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            ConnectionStatusText.Text = $"Screenshot save failed: {exception.Message}";
+        }
+    }
+
+    private RenderTargetBitmap CaptureScreenshot()
+    {
+        UpdateLayout();
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var bitmap = new RenderTargetBitmap(
+            (int)Math.Ceiling(ActualWidth * dpi.DpiScaleX),
+            (int)Math.Ceiling(ActualHeight * dpi.DpiScaleY),
+            dpi.PixelsPerInchX,
+            dpi.PixelsPerInchY,
+            PixelFormats.Pbgra32);
+        bitmap.Render(this);
+        return bitmap;
+    }
+
     private void UpdateDisplay(string command, DeviceResponse response)
     {
         if (command == "GET_SENSOR")
@@ -406,7 +476,20 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        _client.Dispose();
+        Dispose();
         base.OnClosed(e);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _client.Communication -= OnCommunication;
+        _client.Dispose();
+        _disposed = true;
+        GC.SuppressFinalize(this);
     }
 }
