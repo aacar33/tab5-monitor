@@ -99,3 +99,43 @@ These tests require the camera firmware and an interactive Windows desktop sessi
 Run `dotnet test Tab5Monitor.sln` on Windows. The FlaUI tests launch the app and check its initial dashboard, metric placeholders, connection-control states, and port-refresh behavior. Device-response unit tests cover valid `PING`, `GET_INFO`, `GET_SENSOR`, and `GET_SENSOR_STATUS` payloads, plus malformed, mismatched, incomplete, and device-error responses.
 
 To launch a particular app build from the test, set `TAB5_MONITOR_EXE` to its full executable path.
+
+### 4. Collect a camera repeatability baseline
+
+Fix the Tab5 in place, aim it at a static scene, and keep the lighting steady. This opt-in trial captures 50 back-to-back photo pairs (100 photos total):
+
+```powershell
+$env:TAB5_COM_PORT = "COM3"
+$env:TAB5_CAMERA_REPEATABILITY_TRIAL = "1"
+dotnet test Tab5Monitor.sln --filter "Category=CameraRepeatability"
+Remove-Item Env:TAB5_CAMERA_REPEATABILITY_TRIAL -ErrorAction SilentlyContinue
+```
+
+The trial reports SSIM, mean absolute grayscale difference, and the percentages of pixels whose difference exceeds 5, 10, and 20 gray levels. It saves a CSV, summary, and full-resolution difference PNG for each pair under `%LOCALAPPDATA%\Tab5Monitor\RepeatabilityTrials`. The app also saves the original images and per-pair comparison reports under `%LOCALAPPDATA%\Tab5Monitor\CameraComparisons`. These are baseline measurements only; no pass/fail threshold is applied, and the photos remain on the device's SD card.
+
+To check whether a lighting change is distinguishable from the baseline, keep the Tab5 and scene fixed, change only the lighting, and compare 20 new captures with one JPEG from the baseline run:
+
+```powershell
+$env:TAB5_COM_PORT = "COM3"
+$env:TAB5_CAMERA_REPEATABILITY_TRIAL = "1"
+$env:TAB5_CAMERA_REFERENCE_IMAGE = "$env:LOCALAPPDATA\Tab5Monitor\CameraComparisons\<baseline-run>\<reference-photo>.jpg"
+dotnet test Tab5Monitor.sln --filter "Category=CameraChangeControl"
+Remove-Item Env:TAB5_CAMERA_REPEATABILITY_TRIAL -ErrorAction SilentlyContinue
+Remove-Item Env:TAB5_CAMERA_REFERENCE_IMAGE -ErrorAction SilentlyContinue
+```
+
+Replace `<baseline-run>` and `<reference-photo>` with the directory and filename from the baseline comparison output. The control results are saved under `%LOCALAPPDATA%\Tab5Monitor\RepeatabilityTrials\lighting-change`; this also reports descriptive metrics only and applies no threshold.
+
+To compare the static-scene and lighting-change distributions using the same reference image, run this offline analysis after both trials have completed:
+
+```powershell
+$env:TAB5_CAMERA_BASELINE_RESULTS = "$env:LOCALAPPDATA\Tab5Monitor\RepeatabilityTrials\<baseline-trial>\results.csv"
+$env:TAB5_CAMERA_LIGHTING_RESULTS = "$env:LOCALAPPDATA\Tab5Monitor\RepeatabilityTrials\lighting-change\<lighting-trial>\results.csv"
+$env:TAB5_CAMERA_REFERENCE_IMAGE = "$env:LOCALAPPDATA\Tab5Monitor\CameraComparisons\<baseline-run>\<reference-photo>.jpg"
+dotnet test Tab5Monitor.sln --filter "Category=CameraMetricsAnalysis"
+Remove-Item Env:TAB5_CAMERA_BASELINE_RESULTS -ErrorAction SilentlyContinue
+Remove-Item Env:TAB5_CAMERA_LIGHTING_RESULTS -ErrorAction SilentlyContinue
+Remove-Item Env:TAB5_CAMERA_REFERENCE_IMAGE -ErrorAction SilentlyContinue
+```
+
+The analysis reuses the saved baseline JPEGs and lighting metrics to write a combined CSV and summary under `%LOCALAPPDATA%\Tab5Monitor\RepeatabilityTrials\reference-analysis`. It applies no image-quality acceptance criteria.
