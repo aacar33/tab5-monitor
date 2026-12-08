@@ -7,7 +7,7 @@ using Xunit.Sdk;
 
 namespace Tab5Monitor.Tests;
 
-[Collection(Tab5HardwareCollection.Name)]
+[Collection(Tab5HardwareGroup.Name)]
 public sealed class Tab5LiveDeviceTests
 {
     private static readonly TimeSpan UiTimeout = TimeSpan.FromSeconds(10);
@@ -81,6 +81,58 @@ public sealed class Tab5LiveDeviceTests
                 AssertValidReading(reading);
                 AssertDisplayedReading(mainWindow, reading);
             }
+        }
+        finally
+        {
+            application.Close(killIfCloseFails: true);
+        }
+    }
+
+    [HardwareFact]
+    [Trait("Category", "Hardware")]
+    public async Task AppCanDisconnectAndReconnectWhileTab5RemainsPluggedIn()
+    {
+        var portName = Environment.GetEnvironmentVariable("TAB5_COM_PORT")!;
+        using var application = Application.Launch(UiTestSupport.FindApplicationExecutable());
+        using var automation = new UIA3Automation();
+
+        var window = application.GetMainWindow(automation);
+        Assert.NotNull(window);
+        var mainWindow = window!;
+
+        try
+        {
+            UiTestSupport.Find(mainWindow, "RefreshPortsButton")!.AsButton().Invoke();
+            UiTestSupport.Find(mainWindow, "PortComboBox")!.AsComboBox().Select(portName);
+            UiTestSupport.Find(mainWindow, "ConnectButton")!.AsButton().Invoke();
+            await WaitForTextAsync(
+                mainWindow,
+                "ConnectionStatusText",
+                text => text == $"Connected to {portName}" ||
+                        text.StartsWith("Connection failed:", StringComparison.Ordinal));
+            Assert.Equal($"Connected to {portName}", ReadLabel(mainWindow, "ConnectionStatusText"));
+
+            await SendCommandAsync(mainWindow, "PingButton", "PING");
+            UiTestSupport.Find(mainWindow, "DisconnectButton")!.AsButton().Invoke();
+            await WaitForTextAsync(
+                mainWindow,
+                "ConnectionStatusText",
+                text => text == "Disconnected" ||
+                        text.StartsWith("Disconnect failed:", StringComparison.Ordinal));
+            Assert.Equal("Disconnected", ReadLabel(mainWindow, "ConnectionStatusText"));
+            Assert.True(UiTestSupport.Find(mainWindow, "ConnectButton")!.IsEnabled);
+            Assert.False(UiTestSupport.Find(mainWindow, "PingButton")!.IsEnabled);
+
+            UiTestSupport.Find(mainWindow, "ConnectButton")!.AsButton().Invoke();
+            await WaitForTextAsync(
+                mainWindow,
+                "ConnectionStatusText",
+                text => text == $"Connected to {portName}" ||
+                        text.StartsWith("Connection failed:", StringComparison.Ordinal));
+            Assert.Equal($"Connected to {portName}", ReadLabel(mainWindow, "ConnectionStatusText"));
+
+            await SendCommandAsync(mainWindow, "PingButton", "PING");
+            Assert.Equal("PING", DeviceResponseParser.Parse("PING", ReadResponse(mainWindow)).Command);
         }
         finally
         {

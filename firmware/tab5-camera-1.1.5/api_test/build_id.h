@@ -1,0 +1,2 @@
+#define TAB5_FIRMWARE_VERSION "1.1.5"
+#define TAB5_BUILD_ID "1.1.5"

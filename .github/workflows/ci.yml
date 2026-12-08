@@ -26,5 +26,8 @@ jobs:
       - name: Check formatting
         run: dotnet format Tab5Monitor.sln --verify-no-changes --no-restore
 
+      - name: Build
+        run: dotnet build Tab5Monitor.sln --configuration Release --no-restore
+
       - name: Run tests
         run: dotnet test Tab5Monitor.sln --configuration Release --no-restore
