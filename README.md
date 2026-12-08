@@ -1,8 +1,19 @@
 # Tab5 Sensor Monitor
 
+[![.NET CI](https://github.com/aacar33/tab5-monitor/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/aacar33/tab5-monitor/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/aacar33/tab5-monitor/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/aacar33/tab5-monitor/actions/workflows/codeql.yml)
+
 A small Windows desktop client for the serial command API in the Tab5 Arduino firmware. The firmware uses USB serial at 115200 baud and accepts one newline-terminated command at a time; it does not expose an HTTP endpoint.
 
 ![Tab5 Sensor Monitor showing live CO2, temperature, and humidity readings](screenshots/tab5-monitor.png)
+
+## Project overview
+
+This is a personal hardware/software integration project developed with AI assistance to explore Windows desktop development and automated testing using C# and .NET.
+
+It uses an M5Stack Tab5 development device to demonstrate communication between a Windows application and embedded hardware, including sensor monitoring, image acquisition, data verification, and automated end-to-end testing.
+
+The project focuses on combining desktop UI automation, protocol testing, and hardware-dependent verification within a maintainable test environment.
 
 ## Development requirements
 
@@ -41,7 +52,22 @@ Press **Ctrl+Shift+S** to capture the app window and save it as a PNG.
 
 Each connection, command sent (`TX`), response received (`RX`), and communication error is appended to the in-app communication log and to `%LOCALAPPDATA%\Tab5Monitor\communication.log`. Use **Open log file** in the app to view the saved log. Entries use UTC timestamps; sensor responses are logged as raw JSON.
 
-## Test plan
+## Test execution and validation
+
+The test suite is divided into layers so protocol and UI behavior can be checked without hardware, while device-specific behavior is validated separately:
+
+| Test layer | Purpose | Hardware required |
+| --- | --- | --- |
+| Unit/protocol | Validate device responses and errors, picture-transfer data, JPEG handling, and image comparison | No |
+| Desktop UI | Validate dashboard controls, initial states, and port-refresh behavior | No |
+| Hardware integration | Validate sensor readings, image acquisition and download, comparison display, and reconnection | Yes |
+| Firmware update | Validate update transfer acknowledgements and post-reboot operation | Yes |
+
+### Limitations
+
+- The Tab5 is a development platform, not calibrated scientific equipment. Sensor tests verify valid responses and consistency between device readings and the UI; they do not establish measurement accuracy.
+- Image comparison reports an SSIM score, but does not apply a pass/fail threshold. Meaningful acceptance criteria would require controlled reference images and capture conditions.
+- Hardware-dependent tests require a connected Tab5 and are not executed in standard GitHub Actions CI.
 
 Run the following hardware validation steps in order. The firmware update test intentionally rewrites and reboots the device, so it is isolated from the normal hardware tests and CI.
 
