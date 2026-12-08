@@ -1,6 +1,8 @@
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
+using System.Windows.Input;
 using FlaUI.UIA3;
+using Tab5Monitor;
 using Xunit;
 
 namespace Tab5Monitor.Tests;
@@ -79,6 +81,17 @@ public sealed class DashboardSmokeTests
         {
             application.Close(killIfCloseFails: true);
         }
+    }
+
+    [Fact]
+    public void ScreenshotShortcutRequiresControlShiftS()
+    {
+        Assert.True(MainWindow.IsScreenshotShortcut(Key.S, ModifierKeys.Control | ModifierKeys.Shift));
+        Assert.False(MainWindow.IsScreenshotShortcut(Key.S, ModifierKeys.Control));
+        Assert.False(MainWindow.IsScreenshotShortcut(
+            Key.S,
+            ModifierKeys.Control | ModifierKeys.Shift | ModifierKeys.Alt));
+        Assert.False(MainWindow.IsScreenshotShortcut(Key.P, ModifierKeys.Control | ModifierKeys.Shift));
     }
 
 }
