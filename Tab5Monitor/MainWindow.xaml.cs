@@ -9,8 +9,13 @@ using System.Windows.Controls;
 
 namespace Tab5Monitor;
 
-public partial class MainWindow : Window
+public partial class MainWindow : Window, IDisposable
 {
+    private static readonly JsonSerializerOptions ResponseJsonOptions = new()
+    {
+        WriteIndented = true
+    };
+
     private static readonly string[] Commands =
     [
         "PING",
@@ -24,6 +29,7 @@ public partial class MainWindow : Window
     private readonly CommunicationLogger _communicationLogger = new();
     private readonly Queue<string> _recentCaptureNames = new();
     private bool _isBusy;
+    private bool _disposed;
 
     public MainWindow()
     {
@@ -127,7 +133,7 @@ public partial class MainWindow : Window
 
             ResponseTextBox.Text = JsonSerializer.Serialize(
                 document.RootElement,
-                new JsonSerializerOptions { WriteIndented = true });
+                ResponseJsonOptions);
 
             UpdateDisplay(command, response);
             ConnectionStatusText.Text = $"Received {command} response.";
@@ -406,7 +412,20 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        _client.Dispose();
+        Dispose();
         base.OnClosed(e);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _client.Communication -= OnCommunication;
+        _client.Dispose();
+        _disposed = true;
+        GC.SuppressFinalize(this);
     }
 }

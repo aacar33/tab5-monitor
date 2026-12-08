@@ -7,13 +7,14 @@ A small Windows desktop client for the serial command API in the Tab5 Arduino fi
 - Windows
 - .NET 8 SDK
 
-This is a C#/.NET solution, so Python virtual environments and Ruff do not apply to the application or its tests. The GitHub Actions workflow runs on Windows and checks C# formatting with `dotnet format`, then builds and runs the test suite. Live-device tests are skipped unless `TAB5_COM_PORT` is configured.
+This is a C#/.NET solution, so Python virtual environments and Ruff do not apply to the application or its tests. GitHub Actions runs on Windows and checks formatting, builds with the .NET SDK's recommended analyzers and warnings treated as errors, then runs the test suite. A separate CodeQL workflow analyzes C# on pushes and pull requests to `main`, and weekly. Live-device tests are skipped unless `TAB5_COM_PORT` is configured.
 
 Run the same checks locally from the repository root:
 
 ```powershell
 dotnet restore Tab5Monitor.sln
 dotnet format Tab5Monitor.sln --verify-no-changes --no-restore
+dotnet build Tab5Monitor.sln --configuration Release --no-restore
 dotnet test Tab5Monitor.sln --configuration Release --no-restore
 ```
 

@@ -7,7 +7,7 @@ using Xunit.Sdk;
 
 namespace Tab5Monitor.Tests;
 
-[Collection(Tab5HardwareCollection.Name)]
+[Collection(Tab5HardwareGroup.Name)]
 public sealed class Tab5LiveDeviceTests
 {
     private static readonly TimeSpan UiTimeout = TimeSpan.FromSeconds(10);
